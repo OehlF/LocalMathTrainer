@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathe-Übung</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f0f4f8; color: #222; }
+  h1 { text-align: center; font-size: clamp(1.4rem, 4vw, 2rem); margin: 0 0 16px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-width: 1000px; margin: 0 auto; }
+  .task { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; padding: 10px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); font-size: 1.3rem; white-space: nowrap; }
+  .task input { width: 5em; font-size: 1.3rem; padding: 6px; text-align: center; border: 2px solid #aab; border-radius: 6px; }
+  .task input.ok { background: #8be28b; border-color: #2e9e2e; }
+  .task input.bad { background: #ff8e8e; border-color: #c62828; }
+  .task input.solved { background: #ffe94d; border-color: #c9a800; }
+  #buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
+  button { font-size: 1.1rem; padding: 12px 22px; border: none; border-radius: 8px; color: #fff; cursor: pointer; min-height: 48px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #check { background: #1976d2; } #solve { background: #f9a825; color: #222; } #new { background: #388e3c; }
+  #home { color: #1976d2; text-decoration: none; }
+  #result { text-align: center; font-size: 1.4rem; font-weight: bold; min-height: 1.6em; }
+</style>
+</head>
+<body>
+<a id="home" href="main.html">← Start</a>
+<h1>Addition &amp; Subtraktion</h1>
+<div id="buttons">
+  <button id="check">Prüfen</button>
+  <button id="solve">Lösen</button>
+  <button id="new">Neue Runde</button>
+</div>
+<div id="result"></div>
+<div id="grid"></div>
+
+<script>
+const DEFAULTS = { carry: 'none', min: 0, max: 100, decimals: 0, count: 20 };
+let cfg = { ...DEFAULTS };
+let tasks = [];
+let scale = 1;
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+function sanitize(c) {
+  const o = { ...DEFAULTS, ...(c || {}) };
+  if (!['none', 'with', 'mixed'].includes(o.carry)) o.carry = DEFAULTS.carry;
+  o.min = Number.isFinite(+o.min) ? +o.min : DEFAULTS.min;
+  o.max = Number.isFinite(+o.max) ? +o.max : DEFAULTS.max;
+  o.decimals = Math.min(3, Math.max(0, Math.round(+o.decimals) || 0));
+  o.count = Math.min(100, Math.max(1, Math.round(+o.count) || DEFAULTS.count));
+  if (o.min >= o.max) { o.min = DEFAULTS.min; o.max = DEFAULTS.max; }
+  return o;
+}
+
+// Ziffernweise Prüfung auf Übertrag (Addition) bzw. Borgen (Subtraktion)
+function hasCarry(a, b, op) {
+  while (a > 0 || b > 0) {
+    const x = a % 10, y = b % 10;
+    if (op === '+' ? x + y >= 10 : x < y) return true;
+    a = Math.floor(a / 10); b = Math.floor(b / 10);
+  }
+  return false;
+}
+
+function makeTask() {
+  const lo = Math.round(cfg.min * scale), hi = Math.round(cfg.max * scale);
+  for (let tries = 0; tries < 20000; tries++) {
+    const op = Math.random() < 0.5 ? '+' : '\u2212';
+    let a = rnd(lo, hi), b = rnd(lo, hi);
+    if (op === '\u2212' && a < b) [a, b] = [b, a];
+    const res = op === '+' ? a + b : a - b;
+    if (a === 0 || b === 0 || a === b) continue;
+    if (res < lo || res > hi) continue;
+    const c = hasCarry(a, b, op === '+' ? '+' : '-');
+    if (cfg.carry === 'none' && c) continue;
+    if (cfg.carry === 'with' && !c) continue;
+    return { a, b, op, res };
+  }
+  return null;
+}
+
+const fmt = v => (v / scale).toFixed(cfg.decimals).replace('.', ',');
+
+function newRound() {
+  scale = Math.pow(10, cfg.decimals);
+  tasks = [];
+  const seen = new Set();
+  let fails = 0;
+  while (tasks.length < cfg.count && fails < 200) {
+    const t = makeTask();
+    if (!t) { fails = 200; break; }
+    const key = t.a + t.op + t.b;
+    if (seen.has(key)) { fails++; continue; }
+    seen.add(key);
+    tasks.push(t);
+  }
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  if (!tasks.length) {
+    document.getElementById('result').textContent = 'Mit dieser Konfiguration sind keine Aufgaben m\u00f6glich.';
+    setButtons(true);
+    return;
+  }
+  tasks.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'task';
+    d.innerHTML = `<span>${fmt(t.a)} ${t.op} ${fmt(t.b)} =</span><input type="text" inputmode="${cfg.decimals ? 'decimal' : 'numeric'}" autocomplete="off" id="in${i}">`;
+    grid.appendChild(d);
+  });
+  document.getElementById('result').textContent = '';
+  setButtons(false);
+}
+
+function setButtons(disabled) {
+  document.getElementById('check').disabled = disabled;
+  document.getElementById('solve').disabled = disabled;
+}
+
+const inputs = () => tasks.map((_, i) => document.getElementById('in' + i));
+
+function isRight(inp, t) {
+  const v = inp.value.trim().replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(v) && Math.round(parseFloat(v) * scale) === t.res;
+}
+
+function check() {
+  let ok = 0;
+  inputs().forEach((inp, i) => {
+    inp.classList.remove('ok', 'bad', 'solved');
+    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; }
+    else inp.classList.add('bad');
+  });
+  showResult(ok);
+}
+
+function solve() {
+  let ok = 0;
+  inputs().forEach((inp, i) => {
+    inp.classList.remove('ok', 'bad', 'solved');
+    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; }
+    else { inp.value = fmt(tasks[i].res); inp.classList.add('solved'); }
+  });
+  showResult(ok);
+  setButtons(true);
+}
+
+function showResult(ok) {
+  const n = tasks.length;
+  document.getElementById('result').textContent = `${ok}/${n} richtig = ${Math.round(ok / n * 100)}%`;
+}
+
+document.getElementById('check').onclick = check;
+document.getElementById('solve').onclick = solve;
+document.getElementById('new').onclick = newRound;
+
+fetch('config.json', { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null)
+  .catch(() => null)
+  .then(c => { cfg = sanitize(c); newRound(); });
+</script>
+</body>
+</html>

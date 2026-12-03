@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konfiguration</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f0f4f8; color: #222; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { text-align: center; font-size: clamp(1.4rem, 4vw, 2rem); }
+  a { color: #1976d2; text-decoration: none; }
+  form { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); display: grid; gap: 14px; }
+  label { display: grid; gap: 4px; font-weight: 600; }
+  input, select { font-size: 1.1rem; padding: 10px; border: 2px solid #aab; border-radius: 6px; width: 100%; }
+  button { font-size: 1.1rem; padding: 12px 22px; border: none; border-radius: 8px; color: #fff; background: #1976d2; cursor: pointer; min-height: 48px; }
+  #error { color: #c62828; min-height: 1.4em; font-weight: 600; }
+  pre { background: #263238; color: #eee; padding: 12px; border-radius: 8px; overflow-x: auto; }
+  small { font-weight: 400; color: #555; }
+</style>
+</head>
+<body>
+<main>
+<a href="main.html">← Start</a>
+<h1>Konfiguration</h1>
+<form id="form" novalidate>
+  <label>Übertrag
+    <select id="carry">
+      <option value="none">ohne Übertrag</option>
+      <option value="with">mit Übertrag</option>
+      <option value="mixed">gemischt</option>
+    </select>
+  </label>
+  <label>Minimalwert <input id="min" type="number" step="any" value="0"></label>
+  <label>Maximalwert <input id="max" type="number" step="any" value="100"></label>
+  <label>Nachkommastellen <small>(0–3)</small> <input id="decimals" type="number" min="0" max="3" step="1" value="0"></label>
+  <label>Anzahl Fragen <small>(1–100)</small> <input id="count" type="number" min="1" max="100" step="1" value="20"></label>
+  <div id="error"></div>
+  <button type="submit">config.json herunterladen</button>
+</form>
+<p>Die heruntergeladene Datei <code>config.json</code> muss im selben Ordner wie <code>AddSubTrainer.html</code> liegen (die bestehende Datei ersetzen).</p>
+<pre id="preview"></pre>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function read() {
+  return {
+    carry: $('carry').value,
+    min: parseFloat($('min').value),
+    max: parseFloat($('max').value),
+    decimals: parseInt($('decimals').value, 10),
+    count: parseInt($('count').value, 10)
+  };
+}
+
+function validate(c) {
+  if (!Number.isFinite(c.min) || !Number.isFinite(c.max)) return 'Minimal- und Maximalwert müssen Zahlen sein.';
+  if (c.min >= c.max) return 'Der Minimalwert muss kleiner als der Maximalwert sein.';
+  if (!(c.decimals >= 0 && c.decimals <= 3)) return 'Nachkommastellen: 0 bis 3.';
+  if (!(c.count >= 1 && c.count <= 100)) return 'Anzahl Fragen: 1 bis 100.';
+  return '';
+}
+
+function update() {
+  const c = read(), err = validate(c);
+  $('error').textContent = err;
+  $('preview').textContent = err ? '' : JSON.stringify(c, null, 2);
+  return !err;
+}
+
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!update()) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(read(), null, 2) + '\n'], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'config.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+fetch('config.json', { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null)
+  .catch(() => null)
+  .then(c => {
+    if (c) for (const k of ['carry', 'min', 'max', 'decimals', 'count']) if (k in c) $(k).value = c[k];
+    update();
+  });
+</script>
+</body>
+</html>
