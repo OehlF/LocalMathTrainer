@@ -1,4 +1,5 @@
 {
+  "operation": "both",
   "carry": "none",
   "min": 0,
   "max": 100,

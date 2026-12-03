@@ -34,7 +34,7 @@
 <div id="grid"></div>
 
 <script>
-const DEFAULTS = { carry: 'none', min: 0, max: 100, decimals: 0, count: 20 };
+const DEFAULTS = { operation: 'both', carry: 'none', min: 0, max: 100, decimals: 0, count: 20 };
 let cfg = { ...DEFAULTS };
 let tasks = [];
 let scale = 1;
@@ -42,6 +42,7 @@ const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 
 function sanitize(c) {
   const o = { ...DEFAULTS, ...(c || {}) };
+  if (!['add', 'sub', 'both'].includes(o.operation)) o.operation = DEFAULTS.operation;
   if (!['none', 'with', 'mixed'].includes(o.carry)) o.carry = DEFAULTS.carry;
   o.min = Number.isFinite(+o.min) ? +o.min : DEFAULTS.min;
   o.max = Number.isFinite(+o.max) ? +o.max : DEFAULTS.max;
@@ -64,7 +65,7 @@ function hasCarry(a, b, op) {
 function makeTask() {
   const lo = Math.round(cfg.min * scale), hi = Math.round(cfg.max * scale);
   for (let tries = 0; tries < 20000; tries++) {
-    const op = Math.random() < 0.5 ? '+' : '\u2212';
+    const op = cfg.operation === 'add' ? '+' : cfg.operation === 'sub' ? '\u2212' : Math.random() < 0.5 ? '+' : '\u2212';
     let a = rnd(lo, hi), b = rnd(lo, hi);
     if (op === '\u2212' && a < b) [a, b] = [b, a];
     const res = op === '+' ? a + b : a - b;

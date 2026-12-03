@@ -5,7 +5,7 @@ Statische HTML-Seiten für Kopfrechen-Übungen, gedacht für das Hosting in open
 - `main.html` – Startseite mit Links
 - `AddSubTrainer.html` – Addition/Subtraktion
 - `config.html` – erzeugt die `config.json`
-- `config.json` – Einstellungen (`carry`: `none`/`with`/`mixed`, `min`, `max`, `decimals`, `count`)
+- `config.json` – Einstellungen (`operation`: `add`/`sub`/`both`, `carry`: `none`/`with`/`mixed`, `min`, `max`, `decimals`, `count`)
 
 ## In openHAB hosten
 
@@ -15,5 +15,5 @@ Statische HTML-Seiten für Kopfrechen-Übungen, gedacht für das Hosting in open
 ## Konfiguration ändern
 
 `config.html` öffnen, Werte einstellen, `config.json` herunterladen und die Datei im Ordner ersetzen.
-Ohne gültige `config.json` gelten die Defaults (ohne Übertrag, 0–100, 0 Nachkommastellen, 20 Fragen).
+Ohne gültige `config.json` gelten die Defaults (Addition und Subtraktion, ohne Übertrag, 0–100, 0 Nachkommastellen, 20 Fragen).
 Ergebnisse und Operanden liegen immer im Bereich Minimal- bis Maximalwert.
