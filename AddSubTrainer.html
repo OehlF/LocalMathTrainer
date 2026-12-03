@@ -24,7 +24,7 @@
 </head>
 <body>
 <a id="home" href="main.html">← Start</a>
-<h1>Addition &amp; Subtraktion</h1>
+<h1 id="title">Mathe-Übung</h1>
 <div id="buttons">
   <button id="check">Prüfen</button>
   <button id="solve">Lösen</button>
@@ -80,6 +80,11 @@ function makeTask() {
 }
 
 const fmt = v => (v / scale).toFixed(cfg.decimals).replace('.', ',');
+
+function updateTitle() {
+  const titles = { add: 'Addition', sub: 'Subtraktion', both: 'Addition & Subtraktion' };
+  document.getElementById('title').textContent = titles[cfg.operation] || 'Mathe-Übung';
+}
 
 function newRound() {
   scale = Math.pow(10, cfg.decimals);
@@ -153,10 +158,10 @@ document.getElementById('check').onclick = check;
 document.getElementById('solve').onclick = solve;
 document.getElementById('new').onclick = newRound;
 
-fetch('config.json', { cache: 'no-store' })
+fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
   .then(r => r.ok ? r.json() : null)
   .catch(() => null)
-  .then(c => { cfg = sanitize(c); newRound(); });
+  .then(c => { cfg = sanitize(c); updateTitle(); newRound(); });
 </script>
 </body>
 </html>

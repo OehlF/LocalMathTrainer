@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": ["add", "sub", "both"],
+      "description": "Art der Rechenoperation",
+      "examples": {
+        "add": "nur Addition",
+        "sub": "nur Subtraktion",
+        "both": "Addition und Subtraktion (zufällig gemischt)"
+      }
+    },
+    "carry": {
+      "type": "string",
+      "enum": ["none", "with", "mixed"],
+      "description": "Anforderung für Übertrag (Addition) bzw. Borgen (Subtraktion)",
+      "examples": {
+        "none": "Aufgaben ohne Übertrag/Borgen",
+        "with": "Aufgaben mit Übertrag/Borgen",
+        "mixed": "Mischung aus Aufgaben mit und ohne Übertrag"
+      }
+    },
+    "min": {
+      "type": "number",
+      "description": "Minimalwert der Operanden (inklusive)"
+    },
+    "max": {
+      "type": "number",
+      "description": "Maximalwert der Operanden (inklusive), muss > min sein"
+    },
+    "decimals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "Anzahl der Nachkommastellen (0–3)"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "Anzahl der Aufgaben pro Runde (1–100)"
+    }
+  },
+  "required": ["operation", "carry", "min", "max", "decimals", "count"],
+  "additionalProperties": false
+}
