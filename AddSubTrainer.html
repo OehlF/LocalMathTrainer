@@ -147,11 +147,12 @@ function newRound() {
   tasks.forEach((t, i) => {
     const d = document.createElement('div');
     d.className = 'task';
-    d.innerHTML = `<span>${fmt(t.a)} ${t.op} ${fmt(t.b)} =</span><input type="text" inputmode="${cfg.decimals ? 'decimal' : 'numeric'}" autocomplete="off" id="in${i}">`;
+    d.innerHTML = `<span>${fmt(t.a)} ${t.op} ${fmt(t.b)} =</span><input type="text" inputmode="${cfg.decimals ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="${i === tasks.length - 1 ? 'done' : 'next'}" id="in${i}">`;
     grid.appendChild(d);
   });
   document.getElementById('result').textContent = '';
   setButtons(false);
+  inputs()[0].focus();
 }
 
 function setButtons(disabled) {
@@ -175,6 +176,7 @@ function check() {
   });
   showResult(ok);
   if (ok === tasks.length) newRound();
+  else { const bad = document.querySelector('.task input.bad'); if (bad) bad.focus(); }
 }
 
 function solve() {
@@ -309,6 +311,14 @@ el('resetRank').onclick = () => {
   }
 };
 renderRanking();
+
+document.getElementById('grid').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const list = inputs(), i = list.indexOf(e.target);
+  if (i < list.length - 1) list[i + 1].focus();
+  else if (!el('check').disabled) check();
+});
 
 document.getElementById('check').onclick = check;
 document.getElementById('solve').onclick = solve;
