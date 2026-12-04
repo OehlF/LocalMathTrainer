@@ -19,12 +19,25 @@
   button:disabled { opacity: .45; cursor: not-allowed; }
   #check { background: #1976d2; } #solve { background: #f9a825; color: #222; } #new { background: #388e3c; }
   #home { color: #1976d2; text-decoration: none; }
+  #session { max-width: 1000px; margin: 0 auto 12px; background: #fff; padding: 12px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  #session input { font-size: 1.1rem; padding: 10px; border: 2px solid #aab; border-radius: 6px; width: 12em; max-width: 100%; }
+  #start { background: #00897b; } #stop { background: #6d4c41; } #resetRank { background: #c62828; font-size: .95rem; }
+  #status { text-align: center; font-size: 1.3rem; font-weight: bold; margin: 8px 0; }
+  #ranking { max-width: 500px; margin: 0 auto 16px; background: #fff; padding: 12px 12px 12px 36px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  #ranking h2 { margin: 0 0 6px -24px; font-size: 1.2rem; }
   #result { text-align: center; font-size: 1.4rem; font-weight: bold; min-height: 1.6em; }
 </style>
 </head>
 <body>
 <a id="home" href="main.html">← Start</a>
 <h1 id="title">Mathe-Übung</h1>
+<div id="session">
+  <input id="name" type="text" maxlength="20" placeholder="Name" autocomplete="off">
+  <button id="start">Start</button>
+  <button id="stop" disabled>Stopp</button>
+  <button id="resetRank">Ranking zur&uuml;cksetzen</button>
+</div>
+<div id="status"></div>
 <div id="buttons">
   <button id="check">Prüfen</button>
   <button id="solve">Lösen</button>
@@ -32,12 +45,15 @@
 </div>
 <div id="result"></div>
 <div id="grid"></div>
+<ol id="ranking"></ol>
 
 <script>
 const DEFAULTS = { operation: 'both', carry: 'none', min: 0, max: 100, decimals: 0, count: 20 };
 let cfg = { ...DEFAULTS };
 let tasks = [];
 let scale = 1;
+let running = false, startTime = 0, endTime = 0, solved = 0, timer = null;
+const RK = 'mathTrainerRanking';
 const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 
 function sanitize(c) {
@@ -99,6 +115,7 @@ function newRound() {
     seen.add(key);
     tasks.push(t);
   }
+  tasks.forEach(t => t.counted = false);
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
   if (!tasks.length) {
@@ -132,7 +149,7 @@ function check() {
   let ok = 0;
   inputs().forEach((inp, i) => {
     inp.classList.remove('ok', 'bad', 'solved');
-    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; }
+    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; count(tasks[i]); }
     else inp.classList.add('bad');
   });
   showResult(ok);
@@ -142,7 +159,7 @@ function solve() {
   let ok = 0;
   inputs().forEach((inp, i) => {
     inp.classList.remove('ok', 'bad', 'solved');
-    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; }
+    if (isRight(inp, tasks[i])) { inp.classList.add('ok'); ok++; count(tasks[i]); }
     else { inp.value = fmt(tasks[i].res); inp.classList.add('solved'); }
   });
   showResult(ok);
@@ -153,6 +170,82 @@ function showResult(ok) {
   const n = tasks.length;
   document.getElementById('result').textContent = `${ok}/${n} richtig = ${Math.round(ok / n * 100)}%`;
 }
+
+const pad = n => String(n).padStart(2, '0');
+const hms = sec => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}`;
+const el = id => document.getElementById(id);
+
+function count(t) {
+  if (running && !t.counted) { t.counted = true; solved++; renderStatus(); }
+}
+
+function elapsed() {
+  return Math.floor(((running ? Math.min(Date.now(), endTime) : endTime) - startTime) / 1000);
+}
+
+function renderStatus() {
+  el('status').textContent = startTime ? `${solved} Aufgaben in ${hms(elapsed())} gel\u00f6st` : '';
+}
+
+function tick() {
+  renderStatus();
+  if (Date.now() >= endTime) stop();
+}
+
+function start() {
+  if (!el('name').value.trim()) { el('name').focus(); el('status').textContent = 'Bitte zuerst einen Namen eingeben.'; return; }
+  const now = new Date();
+  startTime = now.getTime();
+  endTime = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  solved = 0; running = true;
+  clearInterval(timer);
+  timer = setInterval(tick, 500);
+  el('start').disabled = true; el('stop').disabled = false; el('name').disabled = true;
+  newRound();
+  renderStatus();
+}
+
+function stop() {
+  if (!running) return;
+  endTime = Math.min(Date.now(), endTime);
+  running = false;
+  clearInterval(timer);
+  el('start').disabled = false; el('stop').disabled = true; el('name').disabled = false;
+  renderStatus();
+  if (solved > 0) {
+    const list = loadRanking();
+    list.push({ name: el('name').value.trim(), solved, seconds: elapsed() });
+    saveRanking(list);
+  }
+  renderRanking();
+}
+
+function loadRanking() {
+  try { const l = JSON.parse(localStorage.getItem(RK)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function saveRanking(l) {
+  l.sort((a, b) => b.solved - a.solved || a.seconds - b.seconds);
+  try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 50))); } catch (e) {}
+}
+
+function renderRanking() {
+  const l = loadRanking().sort((a, b) => b.solved - a.solved || a.seconds - b.seconds).slice(0, 5);
+  const ol = el('ranking');
+  ol.innerHTML = '<h2>Top 5</h2>';
+  if (!l.length) { const p = document.createElement('div'); p.textContent = 'Noch keine Eintr\u00e4ge.'; ol.appendChild(p); return; }
+  l.forEach(e => {
+    const li = document.createElement('li');
+    li.textContent = `${e.name}: ${e.solved} Aufgaben in ${hms(e.seconds)}`;
+    ol.appendChild(li);
+  });
+}
+
+el('start').onclick = start;
+el('stop').onclick = stop;
+el('resetRank').onclick = () => {
+  if (confirm('Ranking wirklich zur\u00fccksetzen?')) { localStorage.removeItem(RK); renderRanking(); }
+};
+renderRanking();
 
 document.getElementById('check').onclick = check;
 document.getElementById('solve').onclick = solve;
