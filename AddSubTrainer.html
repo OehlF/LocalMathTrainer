@@ -20,6 +20,10 @@
   #check { background: #1976d2; } #solve { background: #f9a825; color: #222; } #new { background: #388e3c; }
   #home { color: #1976d2; text-decoration: none; }
   #session { max-width: 1000px; margin: 0 auto 12px; background: #fff; padding: 12px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  #session select { font-size: 1.1rem; padding: 10px; border: 2px solid #aab; border-radius: 6px; max-width: 100%; }
+  #rankTabs { max-width: 500px; margin: 0 auto 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #rankTabs button { min-height: 40px; padding: 8px 14px; font-size: .95rem; background: #90a4ae; }
+  #rankTabs button.active { background: #1976d2; }
   #session input { font-size: 1.1rem; padding: 10px; border: 2px solid #aab; border-radius: 6px; width: 12em; max-width: 100%; }
   #start { background: #00897b; } #stop { background: #6d4c41; } #resetRank { background: #c62828; font-size: .95rem; }
   #status { text-align: center; font-size: 1.3rem; font-weight: bold; margin: 8px 0; }
@@ -33,6 +37,12 @@
 <h1 id="title">Mathe-Übung</h1>
 <div id="session">
   <input id="name" type="text" maxlength="20" placeholder="Name" autocomplete="off">
+  <select id="mode">
+    <option value="free">Freier Modus</option>
+    <option value="1">Meiste Aufgaben in 1 min</option>
+    <option value="5">Meiste Aufgaben in 5 min</option>
+    <option value="10">Meiste Aufgaben in 10 min</option>
+  </select>
   <button id="start">Start</button>
   <button id="stop" disabled>Stopp</button>
   <button id="resetRank">Ranking zur&uuml;cksetzen</button>
@@ -45,6 +55,7 @@
 </div>
 <div id="result"></div>
 <div id="grid"></div>
+<div id="rankTabs"></div>
 <ol id="ranking"></ol>
 
 <script>
@@ -52,6 +63,7 @@ const DEFAULTS = { operation: 'both', carry: 'none', min: 0, max: 100, decimals:
 let cfg = { ...DEFAULTS };
 let tasks = [];
 let scale = 1;
+let rankMode = 'free', runMode = 'free';
 let running = false, startTime = 0, endTime = 0, solved = 0, timer = null;
 const RK = 'mathTrainerRanking';
 const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
@@ -153,6 +165,7 @@ function check() {
     else inp.classList.add('bad');
   });
   showResult(ok);
+  if (ok === tasks.length) newRound();
 }
 
 function solve() {
@@ -184,7 +197,10 @@ function elapsed() {
 }
 
 function renderStatus() {
-  el('status').textContent = startTime ? `${solved} Aufgaben in ${hms(elapsed())} gel\u00f6st` : '';
+  if (!startTime) { el('status').textContent = ''; return; }
+  let txt = `${solved} Aufgaben in ${hms(elapsed())} gel\u00f6st`;
+  if (running && runMode !== 'free') txt += ` (noch ${hms(Math.max(0, Math.ceil((endTime - Date.now()) / 1000)))})`;
+  el('status').textContent = txt;
 }
 
 function tick() {
@@ -196,8 +212,11 @@ function start() {
   if (!el('name').value.trim()) { el('name').focus(); el('status').textContent = 'Bitte zuerst einen Namen eingeben.'; return; }
   const now = new Date();
   startTime = now.getTime();
-  endTime = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  runMode = el('mode').value;
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  endTime = runMode === 'free' ? midnight : Math.min(midnight, startTime + Number(runMode) * 60000);
   solved = 0; running = true;
+  rankMode = runMode; el('mode').disabled = true;
   clearInterval(timer);
   timer = setInterval(tick, 500);
   el('start').disabled = true; el('stop').disabled = false; el('name').disabled = true;
@@ -210,40 +229,63 @@ function stop() {
   endTime = Math.min(Date.now(), endTime);
   running = false;
   clearInterval(timer);
-  el('start').disabled = false; el('stop').disabled = true; el('name').disabled = false;
+  el('start').disabled = false; el('stop').disabled = true; el('name').disabled = false; el('mode').disabled = false;
   renderStatus();
   if (solved > 0) {
     const list = loadRanking();
-    list.push({ name: el('name').value.trim(), solved, seconds: elapsed() });
+    list.push({ mode: runMode, name: el('name').value.trim(), solved, seconds: elapsed() });
     saveRanking(list);
   }
   renderRanking();
 }
 
+const secPerTask = e => Math.round(e.seconds / e.solved);
+const modeOf = e => e.mode || 'free';
+const byRank = (a, b) => modeOf(a) === 'free' && modeOf(b) === 'free'
+  ? secPerTask(a) - secPerTask(b) || b.solved - a.solved
+  : b.solved - a.solved || a.seconds - b.seconds;
+const MODES = { free: 'Freier Modus', 1: '1 min', 5: '5 min', 10: '10 min' };
+
 function loadRanking() {
   try { const l = JSON.parse(localStorage.getItem(RK)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
 }
 function saveRanking(l) {
-  l.sort((a, b) => b.solved - a.solved || a.seconds - b.seconds);
-  try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 50))); } catch (e) {}
+  const out = [];
+  Object.keys(MODES).forEach(m => out.push(...l.filter(e => modeOf(e) === m).sort(byRank).slice(0, 50)));
+  try { localStorage.setItem(RK, JSON.stringify(out)); } catch (e) {}
 }
 
 function renderRanking() {
-  const l = loadRanking().sort((a, b) => b.solved - a.solved || a.seconds - b.seconds).slice(0, 5);
+  const tabs = el('rankTabs');
+  tabs.innerHTML = '';
+  Object.entries(MODES).forEach(([m, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (m === rankMode) b.className = 'active';
+    b.onclick = () => { rankMode = m; renderRanking(); };
+    tabs.appendChild(b);
+  });
+  const l = loadRanking().filter(e => modeOf(e) === rankMode).sort(byRank).slice(0, 5);
   const ol = el('ranking');
-  ol.innerHTML = '<h2>Top 5</h2>';
+  ol.innerHTML = `<h2>Top 5 \u2013 ${MODES[rankMode]}</h2>`;
   if (!l.length) { const p = document.createElement('div'); p.textContent = 'Noch keine Eintr\u00e4ge.'; ol.appendChild(p); return; }
   l.forEach(e => {
     const li = document.createElement('li');
-    li.textContent = `${e.name}: ${e.solved} Aufgaben in ${hms(e.seconds)}`;
+    li.textContent = rankMode === 'free'
+      ? `${e.name}: ${secPerTask(e)} s/Aufgabe (${e.solved} Aufgaben in ${hms(e.seconds)})`
+      : `${e.name}: ${e.solved} Aufgaben (beendet nach ${hms(e.seconds)})`;
     ol.appendChild(li);
   });
 }
 
+el('mode').onchange = () => { rankMode = el('mode').value; renderRanking(); };
 el('start').onclick = start;
 el('stop').onclick = stop;
 el('resetRank').onclick = () => {
-  if (confirm('Ranking wirklich zur\u00fccksetzen?')) { localStorage.removeItem(RK); renderRanking(); }
+  if (confirm(`Ranking "${MODES[rankMode]}" wirklich zur\u00fccksetzen?`)) {
+    saveRanking(loadRanking().filter(e => modeOf(e) !== rankMode));
+    renderRanking();
+  }
 };
 renderRanking();
 
